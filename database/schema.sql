@@ -1,0 +1,42 @@
+CREATE TABLE IF NOT EXISTS states (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name varchar(100) NOT NULL,
+    CONSTRAINT states_name_trimmed CHECK (name = trim(name)),
+    CONSTRAINT states_name_not_blank CHECK (length(name) > 0)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS states_name_lower_unique
+    ON states (lower(trim(name)));
+
+CREATE TABLE IF NOT EXISTS categories (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name varchar(100) NOT NULL,
+    CONSTRAINT categories_name_trimmed CHECK (name = trim(name)),
+    CONSTRAINT categories_name_not_blank CHECK (length(name) > 0)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS categories_name_lower_unique
+    ON categories (lower(trim(name)));
+
+CREATE TABLE IF NOT EXISTS dishes (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    state_id integer NOT NULL REFERENCES states (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    category_id integer NOT NULL REFERENCES categories (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    name varchar(150) NOT NULL,
+    description text NOT NULL,
+    image_url text,
+    estimated_price numeric(10, 2) NOT NULL,
+    CONSTRAINT dishes_name_trimmed CHECK (name = trim(name)),
+    CONSTRAINT dishes_name_not_blank CHECK (length(name) > 0),
+    CONSTRAINT dishes_description_not_blank CHECK (length(trim(description)) > 0),
+    CONSTRAINT dishes_estimated_price_non_negative CHECK (estimated_price >= 0)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS dishes_state_category_name_lower_unique
+    ON dishes (state_id, category_id, lower(trim(name)));
+
+CREATE INDEX IF NOT EXISTS dishes_state_id_idx ON dishes (state_id);
+CREATE INDEX IF NOT EXISTS dishes_category_id_idx ON dishes (category_id);
+CREATE INDEX IF NOT EXISTS dishes_estimated_price_idx ON dishes (estimated_price);

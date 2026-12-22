@@ -169,49 +169,106 @@ git clone <your-repository-url>
 cd local-food-explorer
 ```
 
-### Step 3: Configure Environment Variables
+### Step 3: Install PostgreSQL and create the project database
 
-Create a `.env` file in the project root using `.env.example` as a reference.
+Install PostgreSQL for Windows from [the official PostgreSQL downloads page](https://www.postgresql.org/download/windows/), and make sure its `bin` folder (which contains `psql`) is on your `PATH`. Start the PostgreSQL Windows service.
 
-Example:
+In PowerShell, create the application database (replace `postgres` with your PostgreSQL administrator username if needed; `psql` will prompt for its password):
 
-```env
-DB_HOST=database
-DB_PORT=5432
-DB_NAME=local_food
-DB_USER=postgres
-DB_PASSWORD=your_password
-PORT=5000
+```powershell
+psql -h localhost -p 5432 -U postgres -d postgres -c "CREATE DATABASE local_food;"
 ```
 
-Use your own local credentials. Never commit the actual `.env` file to GitHub.
+The database name is `local_food`. PostgreSQL must be running locally on port `5432`.
 
-### Step 4: Build and Start the Application
+### Step 4: Configure the backend
 
-Run the following command:
+This checkout currently contains no frontend, Docker Compose file, or Nginx configuration. The backend and database steps below can be run independently; the full multi-container startup commands in the Docker section require those other project components.
 
-```bash
-docker compose up --build
+Copy the placeholder environment file and edit the project-root `.env` with your local PostgreSQL credentials:
+
+```powershell
+Copy-Item .env.example .env
 ```
 
-This command will:
+Required settings:
 
-- Build frontend and backend Docker images.
-- Create the Docker network.
-- Create the persistent database volume.
-- Start the PostgreSQL database.
-- Start the backend service.
-- Start the frontend service.
-- Start the Nginx reverse proxy.
-- Execute configured health checks.
+| Variable | Purpose | Example |
+|---|---|---|
+| `DATABASE_URL` | Optional PostgreSQL connection URL; when set, it takes precedence over the `DB_*` values | `postgresql://postgres:password@localhost:5432/local_food` |
+| `DB_HOST` | PostgreSQL server host | `localhost` |
+| `DB_PORT` | PostgreSQL server port | `5432` |
+| `DB_NAME` | Project database | `local_food` |
+| `DB_USER` | PostgreSQL username | `postgres` |
+| `DB_PASSWORD` | Password for that user; an empty value is allowed only if PostgreSQL authentication permits it | Set locally |
+| `PORT` | Express HTTP port (defaults to `5000`) | `5000` |
 
-### Step 5: Access the Application
+Set either `DATABASE_URL` or all `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` values. Keep `.env` private; it is ignored by Git. Never put credentials in frontend code or commit them.
 
-Open your browser and visit:
+### Step 5: Create tables and install backend dependencies
 
-```text
-http://localhost
+From the project root, apply the repeatable schema script:
+
+```powershell
+psql -h localhost -p 5432 -U postgres -d local_food -v ON_ERROR_STOP=1 -f .\database\schema.sql
 ```
+
+Install the backend packages:
+
+```powershell
+Set-Location .\backend
+npm ci
+```
+
+The schema creates `states`, `categories`, and `dishes` with foreign keys, uniqueness rules, non-empty text checks, and a non-negative estimated price constraint. It does not insert sample or production records.
+
+### Step 6: Check the database and start the API
+
+Run these commands from the `backend` folder:
+
+```powershell
+npm run db:check
+npm start
+```
+
+The API starts only after it can connect to PostgreSQL. Verify the health endpoint from another PowerShell window:
+
+```powershell
+Invoke-RestMethod http://localhost:5000/api/health
+```
+
+Expected response:
+
+```json
+{"status":"healthy","database":"connected"}
+```
+
+Dish endpoints are `GET /api/dishes` and `GET /api/dishes/:id`. The list accepts optional `state`, `category`, `minPrice`, and `maxPrice` filters, which can be combined; for example:
+
+```powershell
+Invoke-RestMethod "http://localhost:5000/api/dishes?state=Tamil%20Nadu&category=Breakfast&maxPrice=100"
+Invoke-RestMethod http://localhost:5000/api/dishes/1
+```
+
+The API returns an empty list until the project adds real dish records.
+
+### Step 7: Run automated backend tests
+
+From the `backend` folder:
+
+```powershell
+npm test
+```
+
+The tests use a stub database and do not read, write, or delete production database data. `npm run db:check` separately verifies an actual PostgreSQL connection.
+
+### Common PostgreSQL connection errors
+
+- **`ECONNREFUSED`**: Start the PostgreSQL Windows service and confirm `DB_HOST` and `DB_PORT`.
+- **`28P01` / password authentication failed**: Check `DB_USER` and `DB_PASSWORD` in the local `.env`.
+- **`3D000` / database does not exist**: Create `local_food` using the command above.
+- **`psql is not recognized`**: Add the PostgreSQL installation's `bin` directory to `PATH`, then open a new PowerShell window.
+- **Missing environment-variable error**: Create the project-root `.env` from `.env.example` and fill in the required settings.
 
 ## 8. Docker Commands
 
