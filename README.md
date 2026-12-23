@@ -220,7 +220,16 @@ Set-Location .\backend
 npm ci
 ```
 
-The schema creates `states`, `categories`, and `dishes` with foreign keys, uniqueness rules, non-empty text checks, and a non-negative estimated price constraint. It does not insert sample or production records.
+The schema creates `states`, `categories`, and `dishes` with foreign keys, uniqueness rules, non-empty text checks, and a non-negative estimated price constraint.
+
+From the `backend` folder, the equivalent npm commands apply the schema and insert the repeatable sample dataset:
+
+```powershell
+npm run db:migrate
+npm run db:seed
+```
+
+The seed script inserts 10 traditional dishes across Andhra Pradesh, Tamil Nadu, Karnataka, Telangana, and Kerala. It uses PostgreSQL upserts, so rerunning it updates seeded descriptions and prices without creating duplicates. Seed data is development/test data and is not live production data.
 
 ### Step 6: Check the database and start the API
 
@@ -261,6 +270,21 @@ npm test
 ```
 
 The tests use a stub database and do not read, write, or delete production database data. `npm run db:check` separately verifies an actual PostgreSQL connection.
+
+Actual verification performed on this checkout:
+
+- Automated Vitest suite: 16 tests passed.
+- PostgreSQL schema migration: applied successfully against an isolated PostgreSQL 16 test container.
+- Seed script: applied successfully twice; rerunning it did not create duplicate dishes.
+- Live database counts: 5 states, 4 categories, and 10 dishes.
+- Live connection check: successful.
+- Express health endpoint: `{"status":"healthy","database":"connected"}`.
+- Live dish list: 10 dishes returned.
+- Live state/category/budget filter: 1 matching Tamil Nadu Breakfast dish at or below the requested budget.
+- Invalid dish ID: HTTP 400.
+- Missing dish ID: HTTP 404.
+
+The live verification used `local_food` on an isolated Docker container and did not modify production data.
 
 ### Common PostgreSQL connection errors
 
