@@ -11,7 +11,7 @@ function createDishController(dishService) {
             error.message.includes("must be") ||
             error.message.includes("less than or equal")
         ) {
-            return res.status(400).json({
+            return res.status(400).json({ 
                 success: false,
                 message: error.message
             });
