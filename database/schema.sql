@@ -55,3 +55,17 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_unique
     ON users (lower(trim(email)));
+
+CREATE TABLE IF NOT EXISTS favourites (
+    user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    dish_id integer NOT NULL REFERENCES dishes(id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, dish_id)
+);
+
+CREATE TABLE IF NOT EXISTS recently_viewed (
+    user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    dish_id integer NOT NULL REFERENCES dishes(id) ON DELETE CASCADE,
+    viewed_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, dish_id)
+);

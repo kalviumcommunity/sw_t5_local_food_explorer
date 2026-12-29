@@ -20,12 +20,21 @@ const dishRoutes = require("./routes/dishRoutes");
 const { createAuthRouter } = require("./routes/authRoutes");
 const defaultDishService = require("./services/dishService");
 const defaultAuthService = require("./services/authService");
+const { createUserRouter } = require("./routes/userRoutes");
+const defaultUserService = require("./services/userService");
+const { createFavouriteRouter } = require("./routes/favouriteRoutes");
+const defaultFavouriteService = require("./services/favouriteService");
+const { createRecentlyViewedRouter } = require("./routes/recentlyViewedRoutes");
+const defaultRecentlyViewedService = require("./services/recentlyViewedService");
 const { checkDatabaseConnection, pool } = require("./config/db");
 
 function createApp({
     databaseCheck = checkDatabaseConnection,
     dishService = defaultDishService,
-    authService = defaultAuthService
+    authService = defaultAuthService,
+    userService = defaultUserService,
+    favouriteService = defaultFavouriteService,
+    recentlyViewedService = defaultRecentlyViewedService
 } = {}) {
     const app = express();
 
@@ -53,6 +62,12 @@ function createApp({
     });
 
     app.use("/api/auth", createAuthRouter(authService));
+    app.use("/api/users", createUserRouter(userService));
+    app.use("/api/favourites", createFavouriteRouter(favouriteService));
+    app.use(
+        "/api/recently-viewed",
+        createRecentlyViewedRouter(recentlyViewedService)
+    );
 
     if (dishService === defaultDishService) {
         app.use("/api/dishes", dishRoutes);
