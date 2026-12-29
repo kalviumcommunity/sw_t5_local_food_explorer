@@ -40,3 +40,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS dishes_state_category_name_lower_unique
 CREATE INDEX IF NOT EXISTS dishes_state_id_idx ON dishes (state_id);
 CREATE INDEX IF NOT EXISTS dishes_category_id_idx ON dishes (category_id);
 CREATE INDEX IF NOT EXISTS dishes_estimated_price_idx ON dishes (estimated_price);
+
+CREATE TABLE IF NOT EXISTS users (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name varchar(100) NOT NULL,
+    email varchar(254) NOT NULL,
+    password_hash text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT users_name_trimmed CHECK (name = trim(name)),
+    CONSTRAINT users_name_not_blank CHECK (length(name) > 0),
+    CONSTRAINT users_email_trimmed CHECK (email = trim(email)),
+    CONSTRAINT users_email_not_blank CHECK (length(email) > 0)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_unique
+    ON users (lower(trim(email)));

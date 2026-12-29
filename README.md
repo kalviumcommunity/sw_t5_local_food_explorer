@@ -202,8 +202,12 @@ Required settings:
 | `DB_USER` | PostgreSQL username | `postgres` |
 | `DB_PASSWORD` | Password for that user; an empty value is allowed only if PostgreSQL authentication permits it | Set locally |
 | `PORT` | Express HTTP port (defaults to `5000`) | `5000` |
+| `JWT_SECRET` | Secret used to sign API tokens; use a random value of at least 32 bytes | Set locally |
+| `JWT_EXPIRES_IN` | JWT lifetime accepted by the `jsonwebtoken` library (defaults to `1h`) | `1h` |
 
 Set either `DATABASE_URL` or all `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` values. Keep `.env` private; it is ignored by Git. Never put credentials in frontend code or commit them.
+
+Set `JWT_SECRET` and `JWT_EXPIRES_IN` in the project-root `.env` for Docker Compose. When running the backend directly, they can instead be set in `backend/.env` (copy `backend/.env.example`). Generate a secret locally with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`; the application requires at least 32 bytes and will not start without it.
 
 ### Step 5: Create tables and install backend dependencies
 
@@ -260,6 +264,65 @@ Invoke-RestMethod http://localhost:5000/api/dishes/1
 ```
 
 The API returns an empty list until the project adds real dish records.
+
+### Authentication endpoints
+
+Register with `POST /api/auth/register`:
+
+```json
+{
+  "name": "Alex Doe",
+  "email": "alex@example.com",
+  "password": "StrongPass1"
+}
+```
+
+Registration returns HTTP 201 and a safe user object. Passwords must be at least 8 characters and contain uppercase and lowercase letters and a number. Existing email addresses return HTTP 409.
+
+Example registration response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "name": "Alex Doe",
+    "email": "alex@example.com",
+    "created_at": "2026-12-29T00:00:00.000Z"
+  }
+}
+```
+
+Log in with `POST /api/auth/login`:
+
+```json
+{
+  "email": "alex@example.com",
+  "password": "StrongPass1"
+}
+```
+
+A successful HTTP 200 response contains a `token` and safe `user` object:
+
+```json
+{
+  "success": true,
+  "data": {
+    "token": "<signed-jwt>",
+    "user": {
+      "id": 1,
+      "name": "Alex Doe",
+      "email": "alex@example.com"
+    }
+  }
+}
+```
+
+Invalid email/password combinations return the same HTTP 401 response.
+
+Send the token as `Authorization: Bearer <token>` to protected endpoints. `GET /api/auth/me` validates the token and returns the authenticated user; missing, invalid, and expired tokens return HTTP 401. Registration, login, the health check, and dish endpoints remain public.
+
+After updating the schema, run `npm run db:migrate` from `backend`; it adds the users table without dropping or recreating existing tables or records.
 
 ### Step 7: Run automated backend tests
 
