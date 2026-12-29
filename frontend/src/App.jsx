@@ -174,7 +174,12 @@ export default function App() {
         const payload = await response.json();
         const rows = Array.isArray(payload) ? payload : payload.data;
         if (!Array.isArray(rows)) throw new Error('Unexpected dish response');
-        setDishes(rows);
+
+        setDishes(rows.map((dish) => ({
+          ...dish,
+          estimatedPrice: Number(dish.budget),
+        })));
+
         setSource('live');
       })
       .catch((error) => {
@@ -195,7 +200,11 @@ export default function App() {
     const matchesState = !stateFilter || dish.state?.toLowerCase() === stateFilter.toLowerCase();
     const matchesCategory = !categoryFilter || dish.category?.toLowerCase() === categoryFilter.toLowerCase();
     const matchesSearch = !search || `${dish.name} ${dish.state} ${dish.category}`.toLowerCase().includes(search);
-    return matchesState && matchesCategory && matchesSearch;
+    const matchesPrice =
+      (!priceBand.min || Number(dish.estimatedPrice) >= Number(priceBand.min)) &&
+      (!priceBand.max || Number(dish.estimatedPrice) <= Number(priceBand.max));
+
+    return matchesState && matchesCategory && matchesSearch && matchesPrice;
   });
 
   const stateOptions = [...new Set([...previewDishes, ...dishes].map((dish) => dish.state).filter(Boolean))].sort();
