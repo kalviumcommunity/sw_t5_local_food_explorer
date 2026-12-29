@@ -2,8 +2,7 @@ const pg = require("pg");
 const dotenv = require("dotenv");
 const path = require("path");
 
-dotenv.config({ path: path.resolve(__dirname, "../../.env") });
-dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
 const { Pool } = pg;
 

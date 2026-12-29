@@ -2,15 +2,30 @@ const express = require("express");
 const cors = require("cors");
 const path = require("path");
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
+const backendEnv = require("dotenv").config({
+    path: path.resolve(__dirname, ".env")
+});
+for (const name of ["JWT_SECRET", "JWT_EXPIRES_IN"]) {
+    if (
+        (!process.env[name] || !process.env[name].trim()) &&
+        backendEnv.parsed &&
+        backendEnv.parsed[name]
+    ) {
+        process.env[name] = backendEnv.parsed[name];
+    }
+}
 require("dotenv").config();
 
 const dishRoutes = require("./routes/dishRoutes");
+const { createAuthRouter } = require("./routes/authRoutes");
 const defaultDishService = require("./services/dishService");
+const defaultAuthService = require("./services/authService");
 const { checkDatabaseConnection, pool } = require("./config/db");
 
 function createApp({
     databaseCheck = checkDatabaseConnection,
-    dishService = defaultDishService
+    dishService = defaultDishService,
+    authService = defaultAuthService
 } = {}) {
     const app = express();
 
@@ -37,6 +52,8 @@ function createApp({
         }
     });
 
+    app.use("/api/auth", createAuthRouter(authService));
+
     if (dishService === defaultDishService) {
         app.use("/api/dishes", dishRoutes);
     } else {
@@ -54,6 +71,7 @@ const app = createApp();
 const PORT = process.env.PORT ? Number(process.env.PORT) : 5000;
 
 async function startServer() {
+    defaultAuthService.getJwtSecret();
     await checkDatabaseConnection();
     return app.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`);
