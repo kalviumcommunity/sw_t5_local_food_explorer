@@ -99,3 +99,27 @@ CREATE TABLE IF NOT EXISTS recently_viewed (
     viewed_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, dish_id)
 );
+
+CREATE TABLE IF NOT EXISTS dish_reviews (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    dish_id integer NOT NULL REFERENCES dishes(id) ON DELETE CASCADE,
+    user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    rating smallint NOT NULL,
+    review text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT dish_reviews_rating_range CHECK (rating BETWEEN 1 AND 5),
+    CONSTRAINT dish_reviews_review_valid CHECK (
+        review IS NULL OR (
+            review = trim(review) AND
+            length(review) BETWEEN 1 AND 2000
+        )
+    ),
+    CONSTRAINT dish_reviews_dish_user_unique UNIQUE (dish_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS dish_reviews_user_id_idx
+    ON dish_reviews (user_id);
+
+CREATE INDEX IF NOT EXISTS dish_reviews_dish_created_idx
+    ON dish_reviews (dish_id, created_at DESC);

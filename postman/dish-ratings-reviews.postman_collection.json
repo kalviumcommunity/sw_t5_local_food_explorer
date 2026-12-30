@@ -1,0 +1,468 @@
+{
+  "info": {
+    "_postman_id": "b1ea6357-6bf9-4c0a-bd98-3f9cb793c2c0",
+    "name": "Local Food Explorer - Dish Ratings and Reviews",
+    "description": "End-to-end review API checks. Set baseUrl and dishId, then run the collection in order against a development/test database. The collection creates two unique test accounts which remain in the database.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "dishId", "value": "1" },
+    { "key": "testPassword", "value": "PostmanTestPass123" },
+    { "key": "reviewerEmail", "value": "" },
+    { "key": "otherEmail", "value": "" },
+    { "key": "reviewerToken", "value": "" },
+    { "key": "otherToken", "value": "" },
+    { "key": "reviewId", "value": "" },
+    { "key": "baselineCount", "value": "0" },
+    { "key": "baselineAverage", "value": "0" }
+  ],
+  "item": [
+    {
+      "name": "Register reviewer",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('reviewerEmail', 'postman-reviewer-' + Date.now() + '@example.com');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Reviewer account created', function () { pm.response.to.have.status(201); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Postman Reviewer\",\"email\":\"{{reviewerEmail}}\",\"password\":\"{{testPassword}}\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      }
+    },
+    {
+      "name": "Log in reviewer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Reviewer login succeeds', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('reviewerToken', pm.response.json().data.token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{reviewerEmail}}\",\"password\":\"{{testPassword}}\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "Register second user",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('otherEmail', 'postman-other-' + Date.now() + '@example.com');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Second account created', function () { pm.response.to.have.status(201); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Postman Other User\",\"email\":\"{{otherEmail}}\",\"password\":\"{{testPassword}}\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      }
+    },
+    {
+      "name": "Log in second user",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Second user login succeeds', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('otherToken', pm.response.json().data.token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{otherEmail}}\",\"password\":\"{{testPassword}}\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "Get baseline dish rating",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Dish rating is available', function () { pm.response.to.have.status(200); });",
+              "const data = pm.response.json().data;",
+              "pm.collectionVariables.set('baselineCount', String(data.review_count));",
+              "pm.collectionVariables.set('baselineAverage', String(data.average_rating || 0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/dishes/{{dishId}}/ratings"
+      }
+    },
+    {
+      "name": "Create dish rating and review",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Review created', function () { pm.response.to.have.status(201); });",
+              "pm.collectionVariables.set('reviewId', String(pm.response.json().data.id));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{reviewerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rating\":5,\"review\":\"Postman review: delicious dish.\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/dishes/{{dishId}}/reviews"
+      }
+    },
+    {
+      "name": "Reject duplicate rating",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Duplicate user rating rejected', function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{reviewerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rating\":5,\"review\":\"Duplicate must fail.\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/dishes/{{dishId}}/reviews"
+      }
+    },
+    {
+      "name": "Reject invalid rating",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rating outside 1-5 rejected', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{reviewerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rating\":6}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/dishes/{{dishId}}/reviews"
+      }
+    },
+    {
+      "name": "List dish reviews",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Reviews retrieved', function () { pm.response.to.have.status(200); });",
+              "pm.test('New review appears in list', function () { pm.expect(pm.response.json().data.some(function (item) { return String(item.id) === pm.collectionVariables.get('reviewId'); })).to.be.true; });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/dishes/{{dishId}}/reviews"
+      }
+    },
+    {
+      "name": "Verify average rating",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Average and count include new rating', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json().data;",
+              "  const count = Number(pm.collectionVariables.get('baselineCount'));",
+              "  const average = Number(pm.collectionVariables.get('baselineAverage'));",
+              "  const expected = Math.round(((average * count + 5) / (count + 1)) * 100) / 100;",
+              "  pm.expect(Number(data.review_count)).to.eql(count + 1);",
+              "  pm.expect(Number(data.average_rating)).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/dishes/{{dishId}}/ratings"
+      }
+    },
+    {
+      "name": "Get review by ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Review retrieved by ID', function () { pm.response.to.have.status(200); pm.expect(String(pm.response.json().data.id)).to.eql(pm.collectionVariables.get('reviewId')); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/reviews/{{reviewId}}"
+      }
+    },
+    {
+      "name": "Reject update by non-owner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Non-owner cannot update review', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{otherToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rating\":1}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/reviews/{{reviewId}}"
+      }
+    },
+    {
+      "name": "Update review",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Owner can update rating and review', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.rating).to.eql(3);",
+              "  pm.expect(pm.response.json().data.review).to.eql('Updated by owner.');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{reviewerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"rating\":3,\"review\":\"Updated by owner.\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/reviews/{{reviewId}}"
+      }
+    },
+    {
+      "name": "Reject delete by non-owner",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Non-owner cannot delete review', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{otherToken}}" }],
+        "url": "{{baseUrl}}/api/reviews/{{reviewId}}"
+      }
+    },
+    {
+      "name": "Verify updated average rating",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Updated rating is reflected in the average', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json().data;",
+              "  const count = Number(pm.collectionVariables.get('baselineCount'));",
+              "  const average = Number(pm.collectionVariables.get('baselineAverage'));",
+              "  const expected = Math.round(((average * count + 3) / (count + 1)) * 100) / 100;",
+              "  pm.expect(Number(data.review_count)).to.eql(count + 1);",
+              "  pm.expect(Number(data.average_rating)).to.eql(expected);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/dishes/{{dishId}}/ratings"
+      }
+    },
+    {
+      "name": "Delete review",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Owner can delete review', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{reviewerToken}}" }],
+        "url": "{{baseUrl}}/api/reviews/{{reviewId}}"
+      }
+    },
+    {
+      "name": "Confirm deleted review is unavailable",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Deleted review returns 404', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/reviews/{{reviewId}}"
+      }
+    },
+    {
+      "name": "Confirm rating aggregate reverted",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Average and count return to baseline', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const data = pm.response.json().data;",
+              "  pm.expect(Number(data.review_count)).to.eql(Number(pm.collectionVariables.get('baselineCount')));",
+              "  const baselineAverage = Number(pm.collectionVariables.get('baselineAverage'));",
+              "  if (data.average_rating !== null) pm.expect(Number(data.average_rating)).to.eql(baselineAverage);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/dishes/{{dishId}}/ratings"
+      }
+    }
+  ]
+}
