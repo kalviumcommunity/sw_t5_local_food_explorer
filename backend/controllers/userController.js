@@ -25,9 +25,15 @@ function createUserController(userService) {
     }
 
     async function updateProfile(req, res) {
-        const { name } = req.body || {};
+        const body = req.body;
+        const name = body && body.name;
 
         if (
+            !body ||
+            typeof body !== "object" ||
+            Array.isArray(body) ||
+            Object.keys(body).length !== 1 ||
+            !Object.hasOwn(body, "name") ||
             typeof name !== "string" ||
             name.trim().length === 0 ||
             name.trim().length > 100
@@ -65,9 +71,23 @@ function createUserController(userService) {
         }
     }
 
+    async function listUsers(req, res) {
+        try {
+            const users = await userService.listUsers();
+            return res.status(200).json({ success: true, data: users });
+        } catch (error) {
+            console.error("Unable to list users");
+            return res.status(500).json({
+                success: false,
+                message: "Unable to list users"
+            });
+        }
+    }
+
     return {
         getProfile,
-        updateProfile
+        updateProfile,
+        listUsers
     };
 }
 

@@ -10,7 +10,13 @@ process.env.JWT_SECRET = "test-only-secret-that-is-at-least-32-bytes";
 process.env.JWT_EXPIRES_IN = "1h";
 
 const { pool } = require("../config/db");
-const { register, login } = require("../services/authService");
+const {
+    register,
+    login,
+    getActiveSession,
+    logout,
+    resetPassword
+} = require("../services/authService");
 const queryMock = vi.spyOn(pool, "query");
 
 describe("authentication service", () => {
@@ -44,6 +50,7 @@ describe("authentication service", () => {
                 id: 1,
                 name: "Alex Doe",
                 email: "alex@example.com",
+                role: "user",
                 password_hash: passwordHash
             }]
         });
@@ -58,10 +65,13 @@ describe("authentication service", () => {
         expect(result.user).toEqual({
             id: 1,
             name: "Alex Doe",
-            email: "alex@example.com"
+            email: "alex@example.com",
+            role: "user"
         });
         expect(result).not.toHaveProperty("password_hash");
         expect(result.token).toBeTruthy();
+        expect(pool.query).toHaveBeenCalledTimes(2);
+        expect(pool.query.mock.calls[1][0]).toContain("INSERT INTO user_sessions");
     });
 
     it("returns no login result for unknown users or an incorrect password", async () => {
@@ -77,6 +87,7 @@ describe("authentication service", () => {
                 id: 1,
                 name: "Alex Doe",
                 email: "alex@example.com",
+                role: "user",
                 password_hash: passwordHash
             }]
         });
@@ -87,5 +98,39 @@ describe("authentication service", () => {
 
         expect(unknown).toBeNull();
         expect(incorrect).toBeNull();
+    });
+
+    it("loads only active, non-expired sessions with the current database role", async () => {
+        pool.query.mockResolvedValueOnce({
+            rows: [{ id: 1, name: "Alex Doe", email: "alex@example.com", role: "admin" }]
+        });
+
+        const user = await getActiveSession(1, "session-id");
+
+        expect(pool.query.mock.calls[0][0]).toMatch(/revoked_at IS NULL/);
+        expect(pool.query.mock.calls[0][0]).toMatch(/expires_at > now\(\)/);
+        expect(pool.query.mock.calls[0][1]).toEqual(["session-id", 1]);
+        expect(user.role).toBe("admin");
+    });
+
+    it("revokes only the matching active session on logout", async () => {
+        pool.query.mockResolvedValueOnce({ rowCount: 1, rows: [{ id: "session-id" }] });
+
+        expect(await logout(1, "session-id")).toBe(true);
+        expect(pool.query.mock.calls[0][0]).toMatch(/revoked_at = now\(\)/);
+        expect(pool.query.mock.calls[0][1]).toEqual(["session-id", 1]);
+    });
+
+    it("stores a hash of the reset token and expires other sessions on password reset", async () => {
+        pool.query.mockResolvedValueOnce({ rows: [{ id: 1 }] });
+        const token = "a".repeat(64);
+
+        expect(await resetPassword({ token, password: "NewStrongPass2" })).toBe(true);
+
+        const [sql, values] = pool.query.mock.calls[0];
+        expect(sql).toContain("password_reset_tokens");
+        expect(sql).toContain("revoked_sessions");
+        expect(values[0]).not.toBe(token);
+        expect(await bcrypt.compare("NewStrongPass2", values[1])).toBe(true);
     });
 });

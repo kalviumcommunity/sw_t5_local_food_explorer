@@ -204,6 +204,9 @@ Required settings:
 | `PORT` | Express HTTP port (defaults to `5000`) | `5000` |
 | `JWT_SECRET` | Secret used to sign API tokens; use a random value of at least 32 bytes | Set locally |
 | `JWT_EXPIRES_IN` | JWT lifetime accepted by the `jsonwebtoken` library (defaults to `1h`) | `1h` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | SMTP server and sender used by password-reset emails | Set locally |
+| `SMTP_SECURE` | Use implicit TLS for SMTP (typically port 465) | `false` |
+| `PASSWORD_RESET_URL` | Optional HTTPS frontend URL where users enter the emailed reset token | Set locally |
 
 Set either `DATABASE_URL` or all `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` values. Keep `.env` private; it is ignored by Git. Never put credentials in frontend code or commit them.
 
@@ -288,6 +291,7 @@ Example registration response:
     "id": 1,
     "name": "Alex Doe",
     "email": "alex@example.com",
+    "role": "user",
     "created_at": "2026-12-29T00:00:00.000Z"
   }
 }
@@ -312,7 +316,8 @@ A successful HTTP 200 response contains a `token` and safe `user` object:
     "user": {
       "id": 1,
       "name": "Alex Doe",
-      "email": "alex@example.com"
+      "email": "alex@example.com",
+      "role": "user"
     }
   }
 }
@@ -320,9 +325,13 @@ A successful HTTP 200 response contains a `token` and safe `user` object:
 
 Invalid email/password combinations return the same HTTP 401 response.
 
-Send the token as `Authorization: Bearer <token>` to protected endpoints. `GET /api/auth/me` validates the token and returns the authenticated user; missing, invalid, and expired tokens return HTTP 401. Registration, login, the health check, and dish endpoints remain public.
+Send the token as `Authorization: Bearer <token>` to protected endpoints. `GET /api/auth/me` validates the active server-side session and returns the authenticated user; missing, invalid, expired, or logged-out tokens return HTTP 401. `POST /api/auth/logout` revokes the current session.
 
-After updating the schema, run `npm run db:migrate` from `backend`; it adds the users table without dropping or recreating existing tables or records.
+Request a password-reset email with `POST /api/auth/password-reset` and `{ "email": "alex@example.com" }`. The API returns the same generic response whether or not an account exists. Configure the SMTP settings above before using this endpoint. The emailed token expires after 30 minutes and is single-use; complete the reset with `POST /api/auth/password-reset/confirm` and `{ "token": "<emailed-token>", "password": "NewStrongPass2" }`. Set `PASSWORD_RESET_URL` to an HTTPS frontend page if one is available; otherwise the email includes the token and API instructions. Resetting a password revokes all active login sessions for that account.
+
+Users may view and update their own profile using `GET /api/users/profile` and `PATCH /api/users/profile` with `{ "name": "Alex Smith" }`. Other fields, including email and role, cannot be changed through this endpoint. `GET /api/users` is restricted to administrators and returns safe user details only. New accounts always receive the `user` role. Promote a trusted account manually in PostgreSQL with `UPDATE users SET role = 'admin' WHERE email = 'admin@example.com';`; administrator privileges take effect on the next authenticated request.
+
+After updating the schema, run `npm run db:migrate` from `backend`; it adds the users, roles, login-session, and password-reset tables without dropping or recreating existing tables or records.
 
 ### Step 7: Run automated backend tests
 

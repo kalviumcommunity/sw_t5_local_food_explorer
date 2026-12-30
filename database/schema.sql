@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS users (
     name varchar(100) NOT NULL,
     email varchar(254) NOT NULL,
     password_hash text NOT NULL,
+    role varchar(20) NOT NULL DEFAULT 'user'
+        CONSTRAINT users_role_valid CHECK (role IN ('user', 'admin')),
     created_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT users_name_trimmed CHECK (name = trim(name)),
     CONSTRAINT users_name_not_blank CHECK (length(name) > 0),
@@ -53,8 +55,36 @@ CREATE TABLE IF NOT EXISTS users (
     CONSTRAINT users_email_not_blank CHECK (length(email) > 0)
 );
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role varchar(20) NOT NULL DEFAULT 'user'
+    CONSTRAINT users_role_valid CHECK (role IN ('user', 'admin'));
+
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_unique
     ON users (lower(trim(email)));
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+    id uuid PRIMARY KEY,
+    user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL,
+    revoked_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS user_sessions_user_id_idx
+    ON user_sessions (user_id);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash char(64) NOT NULL UNIQUE,
+    expires_at timestamptz NOT NULL,
+    used_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS password_reset_tokens_user_id_idx
+    ON password_reset_tokens (user_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS password_reset_tokens_one_active_per_user
+    ON password_reset_tokens (user_id)
+    WHERE used_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS favourites (
     user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,

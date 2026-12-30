@@ -62,7 +62,7 @@ function createApp({
     });
 
     app.use("/api/auth", createAuthRouter(authService));
-    app.use("/api/users", createUserRouter(userService));
+    app.use("/api/users", createUserRouter(userService, authService));
     app.use("/api/favourites", createFavouriteRouter(favouriteService));
     app.use(
         "/api/recently-viewed",
