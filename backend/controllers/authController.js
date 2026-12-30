@@ -68,7 +68,13 @@ function createAuthController(authService) {
         const { email, password } = req.body || {};
         const normalizedEmail = validateEmail(email);
 
-        if (!normalizedEmail || typeof password !== "string" || !password) {
+        if (
+            !normalizedEmail ||
+            typeof password !== "string" ||
+            password.length === 0 ||
+            password.length > 72 ||
+            Buffer.byteLength(password, "utf8") > 72
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Provide a valid email and password"
@@ -102,7 +108,89 @@ function createAuthController(authService) {
         return res.status(200).json({ success: true, data: req.user });
     }
 
-    return { register, login, getCurrentUser };
+    async function logout(req, res) {
+        try {
+            await authService.logout(req.user.id, req.authSessionId);
+            return res.status(200).json({
+                success: true,
+                message: "Logged out successfully"
+            });
+        } catch (error) {
+            console.error("User logout failed");
+            return res.status(500).json({
+                success: false,
+                message: "Unable to log out"
+            });
+        }
+    }
+
+    async function requestPasswordReset(req, res) {
+        const normalizedEmail = validateEmail((req.body || {}).email);
+        if (!normalizedEmail) {
+            return res.status(400).json({
+                success: false,
+                message: "Provide a valid email"
+            });
+        }
+
+        try {
+            await authService.requestPasswordReset(normalizedEmail);
+            return res.status(202).json({
+                success: true,
+                message: "If an account exists for this email, password reset instructions will be sent"
+            });
+        } catch (error) {
+            console.error("Password reset email delivery failed");
+            return res.status(202).json({
+                success: true,
+                message: "If an account exists for this email, password reset instructions will be sent"
+            });
+        }
+    }
+
+    async function resetPassword(req, res) {
+        const { token, password } = req.body || {};
+        if (
+            typeof token !== "string" ||
+            !/^[a-f0-9]{64}$/i.test(token) ||
+            !validatePassword(password)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Provide a valid reset token and a password with at least 8 characters, including uppercase, lowercase, and a number"
+            });
+        }
+
+        try {
+            const reset = await authService.resetPassword({ token, password });
+            if (!reset) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid or expired password reset token"
+                });
+            }
+
+            return res.status(200).json({
+                success: true,
+                message: "Password reset successfully; please log in again"
+            });
+        } catch (error) {
+            console.error("Password reset failed");
+            return res.status(500).json({
+                success: false,
+                message: "Unable to reset password"
+            });
+        }
+    }
+
+    return {
+        register,
+        login,
+        getCurrentUser,
+        logout,
+        requestPasswordReset,
+        resetPassword
+    };
 }
 
 module.exports = { createAuthController };
