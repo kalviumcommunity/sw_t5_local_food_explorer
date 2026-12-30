@@ -268,6 +268,32 @@ Invoke-RestMethod http://localhost:5000/api/dishes/1
 
 The API returns an empty list until the project adds real dish records.
 
+### Dish ratings and reviews
+
+Ratings are integers from 1 to 5. Each authenticated user can submit one rating/review per dish; a review comment is optional and limited to 2000 characters. Users can update or delete only their own review. Review listing and average ratings are public.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/api/dishes/:dishId/reviews` | Submit a rating and optional review (Bearer token required) |
+| `GET` | `/api/dishes/:dishId/reviews` | List a dish's reviews |
+| `GET` | `/api/dishes/:dishId/ratings` | Retrieve average rating and review count |
+| `GET` | `/api/reviews/:reviewId` | Retrieve one review |
+| `PATCH` | `/api/reviews/:reviewId` | Update the owner's rating and/or review (Bearer token required) |
+| `DELETE` | `/api/reviews/:reviewId` | Delete the owner's review (Bearer token required) |
+
+Example request:
+
+```json
+{
+  "rating": 5,
+  "review": "Fresh, flavorful, and worth trying."
+}
+```
+
+Duplicate ratings return HTTP 409; invalid IDs or rating/review input return HTTP 400. Updates and deletes from anyone other than the review owner return HTTP 404. The rating endpoint returns `average_rating` (rounded to two decimal places, or `null` with no reviews) and `review_count`.
+
+To run the Postman checks against a development/test database, start the API and import [`postman/dish-ratings-reviews.postman_collection.json`](./postman/dish-ratings-reviews.postman_collection.json). Set `baseUrl` and `dishId` in the collection variables, then run the full collection in order. It registers two unique test accounts (which remain in the database) and checks create, duplicate rejection, list/detail retrieval, average calculation, validation, ownership, update, and delete behavior.
+
 ### Authentication endpoints
 
 Register with `POST /api/auth/register`:
@@ -331,7 +357,7 @@ Request a password-reset email with `POST /api/auth/password-reset` and `{ "emai
 
 Users may view and update their own profile using `GET /api/users/profile` and `PATCH /api/users/profile` with `{ "name": "Alex Smith" }`. Other fields, including email and role, cannot be changed through this endpoint. `GET /api/users` is restricted to administrators and returns safe user details only. New accounts always receive the `user` role. Promote a trusted account manually in PostgreSQL with `UPDATE users SET role = 'admin' WHERE email = 'admin@example.com';`; administrator privileges take effect on the next authenticated request.
 
-After updating the schema, run `npm run db:migrate` from `backend`; it adds the users, roles, login-session, and password-reset tables without dropping or recreating existing tables or records.
+After updating the schema, run `npm run db:migrate` from `backend`; it adds the users, roles, login-session, password-reset, and dish-review tables without dropping or recreating existing tables or records.
 
 ### Step 7: Run automated backend tests
 
@@ -343,20 +369,11 @@ npm test
 
 The tests use a stub database and do not read, write, or delete production database data. `npm run db:check` separately verifies an actual PostgreSQL connection.
 
-Actual verification performed on this checkout:
+Validation on this checkout:
 
-- Automated Vitest suite: 16 tests passed.
-- PostgreSQL schema migration: applied successfully against an isolated PostgreSQL 16 test container.
-- Seed script: applied successfully twice; rerunning it did not create duplicate dishes.
-- Live database counts: 5 states, 4 categories, and 10 dishes.
-- Live connection check: successful.
-- Express health endpoint: `{"status":"healthy","database":"connected"}`.
-- Live dish list: 10 dishes returned.
-- Live state/category/budget filter: 1 matching Tamil Nadu Breakfast dish at or below the requested budget.
-- Invalid dish ID: HTTP 400.
-- Missing dish ID: HTTP 404.
-
-The live verification used `local_food` on an isolated Docker container and did not modify production data.
+- Backend Vitest suite: 65 tests passed.
+- Postman collection: 18 ordered requests validated as JSON.
+- Live Postman/API and PostgreSQL migration checks were not run here because Postman/Newman and PostgreSQL/Docker tools are unavailable in this environment. Import the collection above and run it against a local test database to perform those checks.
 
 ### Common PostgreSQL connection errors
 
@@ -525,4 +542,4 @@ Potential improvements beyond the current sprint scope:
 
 **Local Food Explorer**
 
-*Discover the taste of India, one region at a time.*
+*Discover the taste of India, one region at a time.* ....
