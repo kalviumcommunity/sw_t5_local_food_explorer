@@ -73,13 +73,6 @@ const previewDishes = [
   },
 ];
 
-const priceBands = [
-  { label: 'Any price', min: '', max: '' },
-  { label: 'Under ₹100', min: '', max: '99.99' },
-  { label: '₹100–200', min: '100', max: '200' },
-  { label: 'Over ₹200', min: '200.01', max: '' },
-];
-
 const formatPrice = (price) => `₹${Number(price).toLocaleString('en-IN')}`;
 
 function DishCard({ dish, index, onSelect }) {
@@ -152,10 +145,13 @@ function DishDialog({ dish, onClose }) {
 export default function Home() {
   const [dishes, setDishes] = useState([]);
   const [source, setSource] = useState('loading');
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [selectedDish, setSelectedDish] = useState(null);
   const [stateFilter, setStateFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
-  const [priceBand, setPriceBand] = useState(priceBands[0]);
+  const [minPrice, setMinPrice] = useState(0);
+  const [maxPrice, setMaxPrice] = useState(null);
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -165,10 +161,9 @@ export default function Home() {
     const params = new URLSearchParams();
     if (stateFilter) params.set('state', stateFilter);
     if (categoryFilter) params.set('category', categoryFilter);
-    if (priceBand.min) params.set('minPrice', priceBand.min);
-    if (priceBand.max) params.set('maxPrice', priceBand.max);
 
-    setSource((current) => current === 'preview' ? 'preview' : 'loading');
+    setIsLoading(true);
+    setLoadError('');
     fetch(`/api/dishes${params.size ? `?${params}` : ''}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error('Dish service unavailable');
@@ -187,10 +182,14 @@ export default function Home() {
         if (error.name === 'AbortError') return;
         setDishes(previewDishes);
         setSource('preview');
+        setLoadError(error.message || 'An unexpected error occurred.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
       });
 
     return () => controller.abort();
-  }, [stateFilter, categoryFilter, priceBand]);
+  }, [stateFilter, categoryFilter]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchInput.trim().toLowerCase()), 160);
@@ -201,21 +200,28 @@ export default function Home() {
     const matchesState = !stateFilter || dish.state?.toLowerCase() === stateFilter.toLowerCase();
     const matchesCategory = !categoryFilter || dish.category?.toLowerCase() === categoryFilter.toLowerCase();
     const matchesSearch = !search || `${dish.name} ${dish.state} ${dish.category}`.toLowerCase().includes(search);
-    const matchesPrice =
-      (!priceBand.min || Number(dish.estimatedPrice) >= Number(priceBand.min)) &&
-      (!priceBand.max || Number(dish.estimatedPrice) <= Number(priceBand.max));
+    const matchesPrice = Number(dish.estimatedPrice) >= minPrice &&
+      (maxPrice === null || Number(dish.estimatedPrice) <= maxPrice);
 
     return matchesState && matchesCategory && matchesSearch && matchesPrice;
   });
 
   const stateOptions = [...new Set([...previewDishes, ...dishes].map((dish) => dish.state).filter(Boolean))].sort();
   const categoryOptions = [...new Set([...previewDishes, ...dishes].map((dish) => dish.category).filter(Boolean))].sort();
-  const hasFilters = Boolean(stateFilter || categoryFilter || searchInput || priceBand.min || priceBand.max);
+  const priceCeiling = Math.max(
+    100,
+    Math.ceil(Math.max(...[...previewDishes, ...dishes].map((dish) => Number(dish.estimatedPrice) || 0)) / 100) * 100,
+  );
+  const selectedMaxPrice = maxPrice === null ? priceCeiling : Math.min(maxPrice, priceCeiling);
+  const hasFilters = Boolean(
+    stateFilter || categoryFilter || searchInput || minPrice > 0 || selectedMaxPrice < priceCeiling,
+  );
 
   function clearFilters() {
     setStateFilter('');
     setCategoryFilter('');
-    setPriceBand(priceBands[0]);
+    setMinPrice(0);
+    setMaxPrice(null);
     setSearchInput('');
     setSearch('');
   }
@@ -261,23 +267,46 @@ export default function Home() {
             <div className={`filter-controls ${mobileFiltersOpen ? 'filter-controls--open' : ''}`}>
               <label className="select-filter"><MapPin size={15} /><select aria-label="Filter by state" value={stateFilter} onChange={(event) => setStateFilter(event.target.value)}><option value="">Everywhere</option>{stateOptions.map((state) => <option key={state} value={state}>{state}</option>)}</select><ChevronDown size={14} /></label>
               <label className="select-filter"><span className="category-glyph">◌</span><select aria-label="Filter by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="">Any kind</option>{categoryOptions.map((category) => <option key={category} value={category}>{category}</option>)}</select><ChevronDown size={14} /></label>
-              <div className="price-filter" role="group" aria-label="Filter by price">
-                {priceBands.map((band) => (
-                  <button key={band.label} className={priceBand.label === band.label ? 'is-selected' : ''} onClick={() => setPriceBand(band)}>{band.label}</button>
-                ))}
+              <div className="price-range" role="group" aria-label="Filter by price range">
+                <label className="price-range__field">
+                  <span>Minimum price <output>{formatPrice(minPrice)}</output></span>
+                  <input
+                    type="range"
+                    min="0"
+                    max={priceCeiling}
+                    step="10"
+                    value={Math.min(minPrice, selectedMaxPrice)}
+                    aria-label="Minimum price"
+                    onChange={(event) => setMinPrice(Math.min(Number(event.target.value), selectedMaxPrice))}
+                  />
+                </label>
+                <label className="price-range__field">
+                  <span>Maximum price <output>{formatPrice(selectedMaxPrice)}</output></span>
+                  <input
+                    type="range"
+                    min="0"
+                    max={priceCeiling}
+                    step="10"
+                    value={selectedMaxPrice}
+                    aria-label="Maximum price"
+                    onChange={(event) => setMaxPrice(Math.max(Number(event.target.value), minPrice))}
+                  />
+                </label>
+                <div className="price-range__limits"><span>₹0</span><span>{formatPrice(priceCeiling)}</span></div>
               </div>
             </div>
           </div>
 
           {source === 'preview' && <div className="source-note"><Sparkles size={14} /> Preview menu <span>·</span> Connect the dish API to see your live collection.</div>}
+          {loadError && <p className="load-error" role="alert">Couldn’t load live dishes ({loadError}). Showing the preview menu instead.</p>}
 
           <div className="results-line">
-            <span>{source === 'loading' ? 'Finding the good stuff…' : <><strong>{visibleDishes.length.toString().padStart(2, '0')}</strong> {visibleDishes.length === 1 ? 'dish' : 'dishes'} to get lost in</>}</span>
-            {hasFilters && <button onClick={clearFilters}>Clear filters <X size={13} /></button>}
+            <span>{isLoading ? 'Finding the good stuff…' : <><strong>{visibleDishes.length.toString().padStart(2, '0')}</strong> {visibleDishes.length === 1 ? 'dish' : 'dishes'} to get lost in</>}</span>
+            {hasFilters && <button onClick={clearFilters}>Clear Filters <X size={13} /></button>}
           </div>
 
-          {source === 'loading' ? (
-            <div className="dish-grid" aria-label="Loading dishes">{[1, 2, 3].map((item) => <div className="dish-skeleton" key={item}><span /><div /><i /></div>)}</div>
+          {isLoading ? (
+            <div className="dish-grid" role="status" aria-label="Loading dishes" aria-busy="true">{[1, 2, 3].map((item) => <div className="dish-skeleton" key={item}><span /><div /><i /></div>)}</div>
           ) : visibleDishes.length ? (
             <div className="dish-grid">
               {visibleDishes.map((dish, index) => <DishCard key={dish.id} dish={dish} index={index} onSelect={setSelectedDish} />)}
@@ -285,9 +314,9 @@ export default function Home() {
           ) : (
             <div className="empty-state">
               <span className="empty-state__mark"><Search size={23} /></span>
-              <h3>No dishes on this trail.</h3>
+              <h3>No dishes found</h3>
               <p>Try another place or loosen up your filters. The good stuff is out there.</p>
-              <button onClick={clearFilters}>Show me everything <ArrowRight size={16} /></button>
+              <button onClick={clearFilters}>Clear Filters <ArrowRight size={16} /></button>
             </div>
           )}
 

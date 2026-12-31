@@ -133,27 +133,58 @@
     cursor: pointer;
 }
 
-.price-filter {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+.price-range {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(150px, 1fr));
+    gap: 8px 18px;
+    flex-basis: 100%;
+    padding: 12px 14px;
+    border: 1px solid #e7d8c5;
+    border-radius: 10px;
+    background-color: #fffaf3;
 }
 
-.price-filter button {
-    padding: 9px 12px;
-    border: 1px solid #e7d8c5;
-    border-radius: 20px;
-    background-color: white;
+.price-range__field {
+    display: grid;
+    gap: 7px;
     color: #57534e;
     font-size: 13px;
+}
+
+.price-range__field span {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.price-range__field output {
+    color: #9a3412;
+    font-weight: 600;
+}
+
+.price-range__field input {
+    width: 100%;
+    margin: 0;
+    accent-color: #ea580c;
     cursor: pointer;
 }
 
-.price-filter button:hover,
-.price-filter button.is-selected {
-    background-color: #ffedd5;
-    border-color: #ea580c;
-    color: #c2410c;
+.price-range__limits {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    color: #78716c;
+    font-size: 12px;
+}
+
+.load-error {
+    margin: 16px 0 0;
+    padding: 10px 12px;
+    border: 1px solid #f3b4a8;
+    border-radius: 8px;
+    background-color: #fff1ee;
+    color: #9f2d1d;
+    font-size: 14px;
 }
 
 .mobile-filter-toggle {
@@ -592,6 +623,14 @@
 
     .filter-controls--open {
         display: flex;
+    }
+
+    .price-range {
+        grid-template-columns: 1fr;
+    }
+
+    .price-range__limits {
+        grid-column: auto;
     }
 
     .dish-grid {
