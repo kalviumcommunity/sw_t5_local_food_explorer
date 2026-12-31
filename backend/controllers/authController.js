@@ -56,7 +56,7 @@ function createAuthController(authService) {
                 });
             }
 
-            console.error("User registration failed");
+            console.error("User registration failed", error.message);
             return res.status(500).json({
                 success: false,
                 message: "Unable to register user"
@@ -96,7 +96,7 @@ function createAuthController(authService) {
 
             return res.status(200).json({ success: true, data: result });
         } catch (error) {
-            console.error("User login failed");
+            console.error("User login failed", error.message);
             return res.status(500).json({
                 success: false,
                 message: "Unable to log in"
